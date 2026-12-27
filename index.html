@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steven 在哪儿 · 每日城市记录</title>
+<meta name="description" content="Steven 每天所在的城市记录，只精确到市级行政区。">
+<style>
+  :root { color-scheme: light dark; --bg:#f7f5f0; --card:#fff; --text:#1c1a17; --muted:#7a736a; --accent:#c4502b; --border:#e6e0d5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16140f; --card:#211e17; --text:#f2ede3; --muted:#a39a8a; --accent:#e07a52; --border:#37322a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:48px 20px 64px; }
+  .kicker { color:var(--accent); font-size:13px; letter-spacing:.18em; font-weight:600; }
+  h1 { font-size:20px; font-weight:600; margin:8px 0 0; color:var(--muted); }
+  .today { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:36px 28px; margin-top:20px; text-align:center; }
+  .today .date { color:var(--muted); font-size:14px; }
+  .today .city { font-size:56px; font-weight:800; margin:10px 0 6px; line-height:1.15; }
+  .today .region { color:var(--muted); font-size:16px; }
+  .stats { display:flex; gap:12px; margin-top:16px; }
+  .stat { flex:1; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; text-align:center; }
+  .stat b { font-size:24px; display:block; }
+  .stat span { color:var(--muted); font-size:13px; }
+  h2 { font-size:16px; margin:36px 0 12px; }
+  ul { list-style:none; margin:0; padding:0; background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+  li { display:flex; justify-content:space-between; gap:16px; padding:14px 18px; border-top:1px solid var(--border); }
+  li:first-child { border-top:none; }
+  li .d { color:var(--muted); font-size:14px; white-space:nowrap; }
+  li .c { font-weight:600; text-align:right; }
+  li .c small { color:var(--muted); font-weight:400; }
+  footer { color:var(--muted); font-size:13px; text-align:center; margin-top:36px; line-height:1.7; }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">每日城市记录</div>
+  <h1>Steven 最近在哪儿</h1>
+  <section class="today">
+    <div class="date" id="latest-date">加载中…</div>
+    <div class="city" id="latest-city">—</div>
+    <div class="region" id="latest-region"></div>
+  </section>
+  <section class="stats">
+    <div class="stat"><b id="stat-days">–</b><span>已记录天数</span></div>
+    <div class="stat"><b id="stat-cities">–</b><span>去过的城市</span></div>
+    <div class="stat"><b id="stat-streak">–</b><span>连续记录</span></div>
+  </section>
+  <h2>历史记录</h2>
+  <ul id="history"></ul>
+  <footer>位置只精确到市级行政区，每天更新。<br><span id="updated"></span></footer>
+</main>
+<script>
+fetch('data.json', { cache: 'no-cache' }).then(r => r.json()).then(data => {
+  const records = data.records.slice().sort((a, b) => b.date.localeCompare(a.date));
+  const fmt = d => { const [y, m, day] = d.split('-'); return y + ' 年 ' + (+m) + ' 月 ' + (+day) + ' 日'; };
+  if (records.length) {
+    const latest = records[0];
+    document.getElementById('latest-date').textContent = fmt(latest.date);
+    document.getElementById('latest-city').textContent = latest.city;
+    document.getElementById('latest-region').textContent = [latest.region, latest.country].filter(Boolean).join(' · ');
+  } else {
+    document.getElementById('latest-date').textContent = '暂无记录';
+  }
+  document.getElementById('stat-days').textContent = records.length;
+  document.getElementById('stat-cities').textContent = new Set(records.map(r => r.region + '/' + r.city)).size;
+  let streak = 0;
+  if (records.length) {
+    let cursor = new Date(records[0].date + 'T00:00:00');
+    const dates = new Set(records.map(r => r.date));
+    while (dates.has(cursor.toISOString().slice(0, 10))) { streak++; cursor.setDate(cursor.getDate() - 1); }
+  }
+  document.getElementById('stat-streak').textContent = streak + ' 天';
+  document.getElementById('history').innerHTML = records.map(r =>
+    '<li><span class="d">' + fmt(r.date) + '</span><span class="c">' + r.city +
+    (r.region && r.region !== r.city ? ' <small>' + r.region + '</small>' : '') + '</span></li>'
+  ).join('');
+  if (data.updated_at) document.getElementById('updated').textContent = '最后更新：' + data.updated_at;
+}).catch(() => { document.getElementById('latest-date').textContent = '数据加载失败'; });
+</script>
+</body>
+</html>
